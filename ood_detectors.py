@@ -91,9 +91,9 @@ class MahalanobisDetector:
                 / self.feat_dim
                 * np.eye(self.feat_dim)
             )
-        except RuntimeError as e:
+        except:
             # 如果失败，使用经验协方差+更强的正则化
-            print(f"Ledoit-Wolf failed {e}, using regularized empirical covariance")
+            print("Ledoit-Wolf failed, using regularized empirical covariance")
             emp_cov = EmpiricalCovariance(assume_centered=True)
             class_covariance = emp_cov.fit(all_centered_features).covariance_
             # 添加更强的正则化项
@@ -102,10 +102,8 @@ class MahalanobisDetector:
         # 计算精度矩阵
         try:
             self.class_precision = np.linalg.inv(class_covariance)
-        except np.linalg.LinAlgError as e:
-            print(
-                f"Matrix inversion failed: {e}, using pseudo-inverse for class precision matrix"
-            )
+        except:
+            print("Using pseudo-inverse for class precision matrix")
             self.class_precision = np.linalg.pinv(class_covariance)
 
         # 如果使用Relative Mahalanobis，计算全局参数
@@ -130,9 +128,9 @@ class MahalanobisDetector:
                     / self.feat_dim
                     * np.eye(self.feat_dim)
                 )
-            except RuntimeError as e:
+            except:
                 print(
-                    f"Global Ledoit-Wolf failed({e}), using regularized empirical covariance"
+                    "Global Ledoit-Wolf failed, using regularized empirical covariance"
                 )
                 emp_cov_global = EmpiricalCovariance(assume_centered=True)
                 global_covariance = emp_cov_global.fit(centered_features).covariance_
@@ -141,10 +139,8 @@ class MahalanobisDetector:
             # 全局精度矩阵
             try:
                 self.global_precision = np.linalg.inv(global_covariance)
-            except np.linalg.LinAlgError as e:
-                print(
-                    f"Global matrix inversion failed: {e}, using pseudo-inverse for global precision matrix"
-                )
+            except:
+                print("Using pseudo-inverse for global precision matrix")
                 self.global_precision = np.linalg.pinv(global_covariance)
 
         self.fitted = True
@@ -170,14 +166,10 @@ class MahalanobisDetector:
         dist_squared = np.maximum(dist_squared, 0)
         return np.sqrt(dist_squared)
 
-    def get_ood_scores(self, model: torch.nn.Module, dataloader, device):
+    def get_ood_scores(self, model, dataloader, device):
         """计算OOD分数"""
         if not self.fitted:
             raise RuntimeError("Detector not fitted. Call fit() first.")
-        if self.class_means is None or self.class_precision is None:
-            raise RuntimeError(
-                "Class means and precisions not computed. Call fit() first."
-            )
 
         model.eval()
 

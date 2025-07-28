@@ -7,6 +7,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import timm
+import copy
 
 
 class VisionTransformerOOD(nn.Module):
@@ -80,6 +81,7 @@ class VisionTransformerOOD(nn.Module):
         print(f"Feature dimension: {self.feat_dim}")
 
         # 新的分类头
+        self.num_classes = num_classes
         self.classifier = nn.Linear(self.feat_dim, num_classes)
 
         # 初始化分类头 - 使用较大的std
@@ -147,3 +149,100 @@ class VisionTransformerOOD(nn.Module):
             return logits, features_norm
         else:
             return logits
+
+    def increment_classes(self, num_new_classes):
+        """增加新类别"""
+        in_features = self.classifier.in_features
+        out_features = self.classifier.out_features
+        weight = self.classifier.weight.data
+        bias = self.classifier.bias.data
+
+        # 创建新的分类头
+        self.num_classes += num_new_classes
+        self.classifier = nn.Linear(in_features, self.num_classes)
+
+        # 复制旧类的权重
+        self.classifier.weight.data[:out_features] = weight
+        self.classifier.bias.data[:out_features] = bias
+
+        # 初始化新类的权重 - 使用更好的策略
+        # 1. 计算旧类权重的统计信息
+        old_weight_norm = weight.norm(dim=1).mean()
+        old_weight_std = weight.std()
+
+        # 2. 使用相似的分布初始化新类权重
+        nn.init.normal_(
+            self.classifier.weight.data[out_features:], mean=0, std=old_weight_std
+        )
+
+        # 3. 调整新类权重的范数
+        for i in range(out_features, self.num_classes):
+            current_norm = self.classifier.weight.data[i].norm()
+            if current_norm > 0:
+                self.classifier.weight.data[i] = self.classifier.weight.data[i] * (
+                    old_weight_norm / current_norm
+                )
+
+        # 4. 初始化新类偏置 - 使用旧类偏置的平均值作为起点
+        old_bias_mean = bias.mean()
+        nn.init.constant_(self.classifier.bias.data[out_features:], old_bias_mean)
+
+        print(f"Extended classifier from {out_features} to {self.num_classes} classes")
+        print(
+            f"Old class weight norm: {old_weight_norm:.4f}, std: {old_weight_std:.4f}"
+        )
+        print(
+            f"New class weight norm: {self.classifier.weight.data[out_features:].norm(dim=1).mean():.4f}"
+        )
+        print(f"Old bias mean: {old_bias_mean:.4f}")
+        print(
+            f"New bias initialized to: {self.classifier.bias.data[out_features:].mean():.4f}"
+        )
+
+
+class IncrementalLearner:
+    """增量学习器"""
+
+    def __init__(self, model, old_model=None):
+        self.model = model
+        self.old_model = old_model
+
+    def compute_distillation_loss(self, outputs, old_outputs, temperature):
+        """计算知识蒸馏损失"""
+        # 只对旧类进行蒸馏
+        num_old_classes = old_outputs.size(1)
+
+        # 软目标
+        soft_targets = F.softmax(old_outputs / temperature, dim=1)
+        soft_outputs = F.log_softmax(outputs[:, :num_old_classes] / temperature, dim=1)
+
+        # KL散度损失
+        distillation_loss = F.kl_div(
+            soft_outputs, soft_targets, reduction="batchmean"
+        ) * (temperature**2)
+
+        return distillation_loss
+
+    def balanced_fine_tuning(self, outputs, targets, num_old_classes):
+        """平衡微调：对新旧类使用不同的损失权重"""
+        # 分离新旧类
+        old_classes_mask = targets < num_old_classes
+        new_classes_mask = ~old_classes_mask
+
+        loss = 0
+
+        # 旧类损失
+        if old_classes_mask.any():
+            old_outputs = outputs[old_classes_mask]
+            old_targets = targets[old_classes_mask]
+            old_loss = F.cross_entropy(old_outputs, old_targets)
+            loss += old_loss * 0.5  # 降低旧类权重
+
+        # 新类损失
+        if new_classes_mask.any():
+            new_outputs = outputs[new_classes_mask]
+            new_targets = targets[new_classes_mask]
+            new_loss = F.cross_entropy(new_outputs, new_targets)
+            loss += new_loss * 1.5  # 增加新类权重
+
+        return loss
