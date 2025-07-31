@@ -4,13 +4,11 @@ CIFAR-100数据集处理
 
 import os
 import pickle
-import numpy as np
-from PIL import Image
 import random
-
-import torch
-from torch.utils.data import Dataset, Subset
 import torchvision.transforms as transforms
+
+from PIL import Image
+from torch.utils.data import Dataset
 
 
 class CIFAR100Dataset(Dataset):
@@ -85,7 +83,7 @@ class IncrementalCIFAR100Dataset(Dataset):
     """增量学习CIFAR-100数据集"""
 
     def __init__(
-        self, root, train=True, class_range=None, samples_per_class=None, transform=None
+        self, root, train=True, class_range=None, samples_per_class=0, transform=None
     ):
         self.root = root
         self.train = train

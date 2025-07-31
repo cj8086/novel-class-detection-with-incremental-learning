@@ -7,7 +7,6 @@
 
 import os
 import torch
-import torch.nn as nn
 from torch.utils.data import DataLoader, ConcatDataset
 import copy
 import numpy as np
@@ -16,7 +15,6 @@ from config import Config
 from dataset import (
     CIFAR100Dataset,
     IncrementalCIFAR100Dataset,
-    ReplayBuffer,
     get_transforms,
 )
 from model import VisionTransformerOOD
@@ -309,7 +307,7 @@ def incremental_learning(base_model, config, base_accuracy):
             test_loader, config.NUM_KNOWN_CLASSES
         )
 
-        print(f"Test Results:")
+        print("Test Results:")
         print(f"  Overall Accuracy (60 classes): {all_acc:.2f}%")
         print(f"  Old Classes Accuracy (1-50): {old_acc:.2f}%")
         print(f"  New Classes Accuracy (51-60): {new_acc:.2f}%")
@@ -339,7 +337,7 @@ def incremental_learning(base_model, config, base_accuracy):
         # 保存详细结果
         with open(os.path.join(config.OUTPUT_DIR, "incremental_results.txt"), "w") as f:
             f.write(f"Incremental Learning Results (Epoch {epoch + 1})\n")
-            f.write(f"=================================\n")
+            f.write("=================================\n")
             f.write(f"Overall Accuracy (60 classes): {all_acc:.2f}%\n")
             f.write(f"Old Classes Accuracy (1-50): {old_acc:.2f}%\n")
             f.write(f"New Classes Accuracy (51-60): {new_acc:.2f}%\n")
@@ -352,12 +350,12 @@ def incremental_learning(base_model, config, base_accuracy):
             print(f"New classes: {new_acc:.2f}%, Old classes: {old_acc:.2f}%")
             break
         elif new_acc >= 90.0 and old_acc >= 93.0 and epoch >= 5:
-            print(f"\nVery good performance achieved!")
+            print("\nVery good performance achieved!")
             print(f"New classes: {new_acc:.2f}%, Old classes: {old_acc:.2f}%")
             break
 
-    print(f"\nPhase 2 completed!")
-    print(f"Final Results:")
+    print("\nPhase 2 completed!")
+    print("Final Results:")
     print(f"  Overall Accuracy: {best_avg_accuracy:.2f}%")
     print(f"  Best New Class Accuracy: {best_new_accuracy:.2f}%")
     print(f"  Final Old Classes: {old_acc:.2f}% (was {base_accuracy:.2f}%)")

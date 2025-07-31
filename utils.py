@@ -3,10 +3,12 @@
 """
 
 import torch
-import numpy as np
 import random
-import os
+
+import torch.nn as nn
+import numpy as np
 import matplotlib.pyplot as plt
+
 from sklearn.metrics import roc_curve, auc
 
 
@@ -75,8 +77,8 @@ def load_checkpoint(filepath, model, optimizer=None, scheduler=None):
     if optimizer and "optimizer_state_dict" in checkpoint:
         try:
             optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
-        except:
-            print("Warning: Could not load optimizer state")
+        except Exception as e:
+            print(f"Warning: Could not load optimizer state, {e}")
 
     if (
         scheduler
@@ -85,8 +87,8 @@ def load_checkpoint(filepath, model, optimizer=None, scheduler=None):
     ):
         try:
             scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
-        except:
-            print("Warning: Could not load scheduler state")
+        except Exception as e:
+            print(f"Warning: Could not load scheduler state, {e}")
 
     return checkpoint
 

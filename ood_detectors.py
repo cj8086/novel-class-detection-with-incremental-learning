@@ -91,7 +91,7 @@ class MahalanobisDetector:
                 / self.feat_dim
                 * np.eye(self.feat_dim)
             )
-        except:
+        except np.linalg.LinAlgError:
             # 如果失败，使用经验协方差+更强的正则化
             print("Ledoit-Wolf failed, using regularized empirical covariance")
             emp_cov = EmpiricalCovariance(assume_centered=True)
@@ -102,7 +102,7 @@ class MahalanobisDetector:
         # 计算精度矩阵
         try:
             self.class_precision = np.linalg.inv(class_covariance)
-        except:
+        except np.linalg.LinAlgError:
             print("Using pseudo-inverse for class precision matrix")
             self.class_precision = np.linalg.pinv(class_covariance)
 
@@ -128,10 +128,11 @@ class MahalanobisDetector:
                     / self.feat_dim
                     * np.eye(self.feat_dim)
                 )
-            except:
+            except Exception as e:
                 print(
                     "Global Ledoit-Wolf failed, using regularized empirical covariance"
                 )
+                print(f"Error: {e}")
                 emp_cov_global = EmpiricalCovariance(assume_centered=True)
                 global_covariance = emp_cov_global.fit(centered_features).covariance_
                 global_covariance += regularization * np.eye(self.feat_dim)
@@ -139,8 +140,9 @@ class MahalanobisDetector:
             # 全局精度矩阵
             try:
                 self.global_precision = np.linalg.inv(global_covariance)
-            except:
+            except np.linalg.LinAlgError as e:
                 print("Using pseudo-inverse for global precision matrix")
+                print(f"Error: {e}")
                 self.global_precision = np.linalg.pinv(global_covariance)
 
         self.fitted = True

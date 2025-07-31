@@ -4,9 +4,9 @@
 
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
-from tqdm import tqdm
 import numpy as np
+
+from tqdm import tqdm
 from sklearn.metrics import roc_auc_score
 
 from ood_detectors import MahalanobisDetector
@@ -56,7 +56,7 @@ class Trainer:
             inputs, targets = inputs.to(self.device), targets.to(self.device)
 
             # 混合精度训练
-            with torch.cuda.amp.autocast(enabled=True):
+            with torch.cuda.amp.autocast_mode.autocast(enabled=True):
                 # 前向传播
                 outputs = self.model(inputs)
                 loss = self.criterion(outputs, targets)
@@ -71,7 +71,7 @@ class Trainer:
             # 每累积一定步数后更新参数
             if (batch_idx + 1) % self.grad_accumulation_steps == 0:
                 # 梯度裁剪
-                torch.nn.utils.clip_grad_norm_(
+                torch.nn.utils.clip_grad.clip_grad_norm_(
                     self.model.parameters(), max_norm=self.config.GRAD_NORM_CLIP
                 )
 
@@ -105,7 +105,7 @@ class Trainer:
 
         # 处理最后不足累积步数的批次
         if (batch_idx + 1) % self.grad_accumulation_steps != 0:
-            torch.nn.utils.clip_grad_norm_(
+            torch.nn.utils.clip_grad.clip_grad_norm_(
                 self.model.parameters(), max_norm=self.config.GRAD_NORM_CLIP
             )
             self.optimizer.step()
@@ -137,7 +137,7 @@ class Trainer:
                 inputs = inputs[known_mask].to(self.device)
                 targets = targets[known_mask].to(self.device)
 
-                with torch.cuda.amp.autocast(enabled=True):
+                with torch.cuda.amp.autocast_mode.autocast(enabled=True):
                     outputs = self.model(inputs)
 
                 _, predicted = outputs.max(1)
@@ -204,7 +204,7 @@ class IncrementalTrainer(Trainer):
             inputs, targets = inputs.to(self.device), targets.to(self.device)
 
             # 混合精度训练
-            with torch.cuda.amp.autocast(enabled=True):
+            with torch.cuda.amp.autocast_mode.autocast(enabled=True):
                 # 前向传播
                 outputs = self.model(inputs)
 
@@ -238,7 +238,7 @@ class IncrementalTrainer(Trainer):
                     if old_classes_mask.any():
                         with torch.no_grad():
                             # 在混合精度上下文中运行旧模型
-                            with torch.cuda.amp.autocast(enabled=True):
+                            with torch.cuda.amp.autocast_mode.autocast(enabled=True):
                                 old_outputs = self.old_model(inputs[old_classes_mask])
 
                         dist_loss = self.incremental_learner.compute_distillation_loss(
@@ -288,7 +288,7 @@ class IncrementalTrainer(Trainer):
             # 每累积一定步数后更新参数
             if (batch_idx + 1) % self.grad_accumulation_steps == 0:
                 # 梯度裁剪
-                torch.nn.utils.clip_grad_norm_(
+                torch.nn.utils.clip_grad.clip_grad_norm_(
                     self.model.parameters(), max_norm=self.config.GRAD_NORM_CLIP
                 )
 
@@ -333,7 +333,7 @@ class IncrementalTrainer(Trainer):
 
         # 处理最后不足累积步数的批次
         if (batch_idx + 1) % self.grad_accumulation_steps != 0:
-            torch.nn.utils.clip_grad_norm_(
+            torch.nn.utils.clip_grad.clip_grad_norm_(
                 self.model.parameters(), max_norm=self.config.GRAD_NORM_CLIP
             )
             self.optimizer.step()
@@ -365,7 +365,7 @@ class IncrementalTrainer(Trainer):
             for inputs, targets in test_loader:
                 inputs, targets = inputs.to(self.device), targets.to(self.device)
 
-                with torch.cuda.amp.autocast(enabled=True):
+                with torch.cuda.amp.autocast_mode.autocast(enabled=True):
                     outputs = self.model(inputs)
 
                 _, predicted = outputs.max(1)

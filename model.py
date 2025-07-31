@@ -7,7 +7,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import timm
-import copy
+
 
 
 class VisionTransformerOOD(nn.Module):
@@ -50,7 +50,7 @@ class VisionTransformerOOD(nn.Module):
                 and state_dict["pos_embed"].shape != self.backbone.pos_embed.shape
             ):
                 print(
-                    f"Position embedding shape mismatch, keeping model's initialization"
+                    "Position embedding shape mismatch, keeping model's initialization"
                 )
                 state_dict.pop("pos_embed")
 
@@ -168,7 +168,7 @@ class VisionTransformerOOD(nn.Module):
         # 初始化新类的权重 - 使用更好的策略
         # 1. 计算旧类权重的统计信息
         old_weight_norm = weight.norm(dim=1).mean()
-        old_weight_std = weight.std()
+        old_weight_std = weight.std().item()
 
         # 2. 使用相似的分布初始化新类权重
         nn.init.normal_(
@@ -184,7 +184,7 @@ class VisionTransformerOOD(nn.Module):
                 )
 
         # 4. 初始化新类偏置 - 使用旧类偏置的平均值作为起点
-        old_bias_mean = bias.mean()
+        old_bias_mean = bias.mean().item()
         nn.init.constant_(self.classifier.bias.data[out_features:], old_bias_mean)
 
         print(f"Extended classifier from {out_features} to {self.num_classes} classes")

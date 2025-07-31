@@ -6,11 +6,12 @@
 import os
 import argparse
 import torch
-from torch.utils.data import DataLoader
-from sklearn.metrics import confusion_matrix, classification_report
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
+
+from torch.utils.data import DataLoader
+from sklearn.metrics import confusion_matrix
 
 from config import Config
 from dataset import IncrementalCIFAR100Dataset, get_transforms
@@ -67,7 +68,7 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
     model = model.to(device)
     model.eval()
 
-    print(f"Checkpoint info:")
+    print("Checkpoint info:")
     print(f"  Epoch: {checkpoint.get('epoch', 'N/A')}")
     print(f"  Accuracy: {checkpoint.get('accuracy', 'N/A'):.2f}%")
 
@@ -82,7 +83,7 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
         for images, labels in test_loader:
             images = images.to(device)
 
-            with torch.cuda.amp.autocast(enabled=True):
+            with torch.cuda.amp.autocast_mode.autocast(enabled=True):
                 outputs = model(images, return_features=False)
 
             _, predicted = outputs.max(1)
