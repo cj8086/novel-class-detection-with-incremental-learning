@@ -2,12 +2,11 @@
 Vision Transformer模型定义
 """
 
-import os
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import timm
-
+from pathlib import Path
 
 
 class VisionTransformerOOD(nn.Module):
@@ -26,7 +25,7 @@ class VisionTransformerOOD(nn.Module):
         )
 
         # 加载预训练权重
-        if model_path and os.path.exists(model_path):
+        if model_path and Path(model_path).exists():
             print(f"Loading weights from {model_path}")
             state_dict = torch.load(model_path, map_location="cpu", weights_only=False)
 
