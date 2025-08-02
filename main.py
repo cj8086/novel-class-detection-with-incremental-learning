@@ -11,7 +11,7 @@ from torch.utils.data import DataLoader, ConcatDataset
 import copy
 import numpy as np
 
-from config import Config
+from config import cfg
 from dataset import (
     CIFAR100Dataset,
     IncrementalCIFAR100Dataset,
@@ -22,7 +22,7 @@ from trainer import Trainer, IncrementalTrainer, create_optimizer, create_schedu
 from utils import set_seed, save_checkpoint, load_checkpoint
 
 
-def train_base_model(config):
+def train_base_model():
     """第一阶段：训练基础模型（前50类）"""
     print("\n" + "=" * 80)
     print("Phase 1: Training Base Model on First 50 Classes")
@@ -33,36 +33,36 @@ def train_base_model(config):
 
     # 数据集
     print("\nLoading datasets...")
-    train_transform, test_transform = get_transforms(config)
+    train_transform, test_transform = get_transforms(cfg)
 
     train_dataset = CIFAR100Dataset(
-        root=config.DATA_ROOT,
+        root=cfg.DATA_ROOT,
         train=True,
-        known_classes=list(range(config.NUM_KNOWN_CLASSES)),
+        known_classes=list(range(cfg.NUM_KNOWN_CLASSES)),
         transform=train_transform,
     )
 
     test_dataset = IncrementalCIFAR100Dataset(
-        root=config.DATA_ROOT,
+        root=cfg.DATA_ROOT,
         train=False,
-        class_range=[0, config.NUM_KNOWN_CLASSES],
+        class_range=[0, cfg.NUM_KNOWN_CLASSES],
         transform=test_transform,
     )
 
     train_loader = DataLoader(
         train_dataset,
-        batch_size=config.BATCH_SIZE,
+        batch_size=cfg.BATCH_SIZE,
         shuffle=True,
-        num_workers=config.NUM_WORKERS,
+        num_workers=cfg.NUM_WORKERS,
         pin_memory=True,
         drop_last=True,
     )
 
     test_loader = DataLoader(
         test_dataset,
-        batch_size=config.BATCH_SIZE,
+        batch_size=cfg.BATCH_SIZE,
         shuffle=False,
-        num_workers=config.NUM_WORKERS,
+        num_workers=cfg.NUM_WORKERS,
         pin_memory=True,
     )
 
@@ -72,17 +72,17 @@ def train_base_model(config):
     # 模型
     print("\nCreating model...")
     model = VisionTransformerOOD(
-        num_classes=config.NUM_KNOWN_CLASSES,
-        model_path=config.MODEL_PATH,
-        freeze_layers=config.FREEZE_LAYERS,
+        num_classes=cfg.NUM_KNOWN_CLASSES,
+        model_path=cfg.MODEL_PATH,
+        freeze_layers=cfg.FREEZE_LAYERS,
     )
     model = model.to(device)
 
     # 优化器和调度器
-    optimizer = create_optimizer(model, config, incremental=False)
-    steps_per_epoch = len(train_loader) // config.GRAD_ACCUMULATION_STEPS
-    total_steps = steps_per_epoch * config.EPOCHS
-    scheduler = create_scheduler(optimizer, config, total_steps)
+    optimizer = create_optimizer(model, cfg, incremental=False)
+    steps_per_epoch = len(train_loader) // cfg.GRAD_ACCUMULATION_STEPS
+    total_steps = steps_per_epoch * cfg.EPOCHS
+    scheduler = create_scheduler(optimizer, cfg, total_steps)
 
     # 训练器
     trainer = Trainer(
@@ -90,22 +90,21 @@ def train_base_model(config):
         optimizer=optimizer,
         scheduler=scheduler,
         device=device,
-        config=config,
     )
 
     # 训练循环
     print("\nStarting base training...")
     best_accuracy = 0
 
-    for epoch in range(config.EPOCHS):
-        print(f"\nEpoch [{epoch + 1}/{config.EPOCHS}]")
+    for epoch in range(cfg.EPOCHS):
+        print(f"\nEpoch [{epoch + 1}/{cfg.EPOCHS}]")
 
         # 训练
         train_loss, train_acc = trainer.train_epoch(train_loader, epoch)
         print(f"Train Loss: {train_loss:.4f}, Train Acc: {train_acc:.2f}%")
 
         # 评估
-        if (epoch + 1) % config.EVAL_INTERVAL == 0:
+        if (epoch + 1) % cfg.EVAL_INTERVAL == 0:
             with torch.no_grad():
                 model.eval()
                 correct = 0
@@ -130,7 +129,7 @@ def train_base_model(config):
                         epoch=epoch,
                         auroc=0,  # 不计算AUROC
                         accuracy=accuracy,
-                        filepath=os.path.join(config.CHECKPOINT_DIR, "base_model.pth"),
+                        filepath=os.path.join(cfg.CHECKPOINT_DIR, "base_model.pth"),
                     )
                     print(f"Saved best base model with accuracy: {best_accuracy:.2f}%")
 
@@ -141,7 +140,7 @@ def train_base_model(config):
     return model, base_accuracy
 
 
-def incremental_learning(base_model, config, base_accuracy):
+def incremental_learning(base_model, base_accuracy):
     """第二阶段：增量学习新类"""
     print("\n" + "=" * 80)
     print("Phase 2: Incremental Learning of 10 New Classes")
@@ -157,32 +156,32 @@ def incremental_learning(base_model, config, base_accuracy):
         param.requires_grad = False
 
     # 扩展模型以支持新类
-    base_model.increment_classes(config.NUM_NEW_CLASSES)
+    base_model.increment_classes(cfg.NUM_NEW_CLASSES)
     base_model = base_model.to(device)
 
     # 数据集
     print("\nLoading incremental datasets...")
-    train_transform, test_transform = get_transforms(config)
+    train_transform, test_transform = get_transforms(cfg)
 
     # 新类数据（Few-shot）
     new_train_dataset = IncrementalCIFAR100Dataset(
-        root=config.DATA_ROOT,
+        root=cfg.DATA_ROOT,
         train=True,
         class_range=[
-            config.NUM_KNOWN_CLASSES,
-            config.NUM_KNOWN_CLASSES + config.NUM_NEW_CLASSES,
+            cfg.NUM_KNOWN_CLASSES,
+            cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES,
         ],
-        samples_per_class=config.NEW_CLASS_SAMPLES,
+        samples_per_class=cfg.NEW_CLASS_SAMPLES,
         transform=train_transform,
     )
 
     # 旧类回放数据
     old_train_dataset = IncrementalCIFAR100Dataset(
-        root=config.DATA_ROOT,
+        root=cfg.DATA_ROOT,
         train=True,
-        class_range=[0, config.NUM_KNOWN_CLASSES],
-        samples_per_class=config.REPLAY_BUFFER_SIZE
-        // config.NUM_KNOWN_CLASSES,  # 每类20个样本
+        class_range=[0, cfg.NUM_KNOWN_CLASSES],
+        samples_per_class=cfg.REPLAY_BUFFER_SIZE
+        // cfg.NUM_KNOWN_CLASSES,  # 每类20个样本
         transform=train_transform,
     )
 
@@ -191,31 +190,31 @@ def incremental_learning(base_model, config, base_accuracy):
 
     train_loader = DataLoader(
         combined_dataset,
-        batch_size=config.BATCH_SIZE,
+        batch_size=cfg.BATCH_SIZE,
         shuffle=True,
-        num_workers=config.NUM_WORKERS,
+        num_workers=cfg.NUM_WORKERS,
         pin_memory=True,
         drop_last=True,
     )
 
     # 测试数据（所有60类）
     test_dataset = IncrementalCIFAR100Dataset(
-        root=config.DATA_ROOT,
+        root=cfg.DATA_ROOT,
         train=False,
-        class_range=[0, config.NUM_TOTAL_CLASSES],
+        class_range=[0, cfg.NUM_TOTAL_CLASSES],
         transform=test_transform,
     )
 
     test_loader = DataLoader(
         test_dataset,
-        batch_size=config.BATCH_SIZE,
+        batch_size=cfg.BATCH_SIZE,
         shuffle=False,
-        num_workers=config.NUM_WORKERS,
+        num_workers=cfg.NUM_WORKERS,
         pin_memory=True,
     )
 
     print(
-        f"New class samples: {len(new_train_dataset)} ({config.NEW_CLASS_SAMPLES} per class)"
+        f"New class samples: {len(new_train_dataset)} ({cfg.NEW_CLASS_SAMPLES} per class)"
     )
     print(f"Old class replay samples: {len(old_train_dataset)}")
     print(f"Total training samples: {len(combined_dataset)}")
@@ -228,21 +227,19 @@ def incremental_learning(base_model, config, base_accuracy):
 
     # 打印增量学习配置
     print("\nIncremental learning configuration:")
-    print(f"  Base learning rate: {config.INCREMENTAL_LR}")
-    print(f"  Backbone LR: {config.INCREMENTAL_LR * 0.1}")
-    print(f"  Classifier LR: {config.INCREMENTAL_LR}")
-    print(f"  Classification weight: {config.CLASSIFICATION_WEIGHT}")
-    print(f"  Distillation weight: {config.DISTILLATION_WEIGHT}")
-    print(f"  Epochs: {config.INCREMENTAL_EPOCHS}")
-    print(f"  Gradient accumulation: {config.GRAD_ACCUMULATION_STEPS}")
-    print(
-        f"  Effective batch size: {config.BATCH_SIZE * config.GRAD_ACCUMULATION_STEPS}"
-    )
+    print(f"  Base learning rate: {cfg.INCREMENTAL_LR}")
+    print(f"  Backbone LR: {cfg.INCREMENTAL_LR * 0.1}")
+    print(f"  Classifier LR: {cfg.INCREMENTAL_LR}")
+    print(f"  Classification weight: {cfg.CLASSIFICATION_WEIGHT}")
+    print(f"  Distillation weight: {cfg.DISTILLATION_WEIGHT}")
+    print(f"  Epochs: {cfg.INCREMENTAL_EPOCHS}")
+    print(f"  Gradient accumulation: {cfg.GRAD_ACCUMULATION_STEPS}")
+    print(f"  Effective batch size: {cfg.BATCH_SIZE * cfg.GRAD_ACCUMULATION_STEPS}")
 
     # 优化器（使用更小的学习率）
-    optimizer = create_optimizer(base_model, config, incremental=True)
-    steps_per_epoch = len(train_loader) // config.GRAD_ACCUMULATION_STEPS
-    total_steps = steps_per_epoch * config.INCREMENTAL_EPOCHS
+    optimizer = create_optimizer(base_model, cfg, incremental=True)
+    steps_per_epoch = len(train_loader) // cfg.GRAD_ACCUMULATION_STEPS
+    total_steps = steps_per_epoch * cfg.INCREMENTAL_EPOCHS
 
     # 增量学习使用带预热的余弦退火调度器
     def warmup_cosine_annealing(epoch):
@@ -253,7 +250,7 @@ def incremental_learning(base_model, config, base_accuracy):
         else:
             # 余弦退火阶段
             progress = (epoch - warmup_epochs) / (
-                config.INCREMENTAL_EPOCHS - warmup_epochs
+                cfg.INCREMENTAL_EPOCHS - warmup_epochs
             )
             return 0.5 * (1.0 + np.cos(np.pi * progress))
 
@@ -267,7 +264,6 @@ def incremental_learning(base_model, config, base_accuracy):
         optimizer=optimizer,
         scheduler=scheduler,
         device=device,
-        config=config,
         old_model=old_model,
     )
 
@@ -279,8 +275,8 @@ def incremental_learning(base_model, config, base_accuracy):
     best_avg_accuracy = 0
     best_new_accuracy = 0
 
-    for epoch in range(config.INCREMENTAL_EPOCHS):
-        print(f"\nIncremental Epoch [{epoch + 1}/{config.INCREMENTAL_EPOCHS}]")
+    for epoch in range(cfg.INCREMENTAL_EPOCHS):
+        print(f"\nIncremental Epoch [{epoch + 1}/{cfg.INCREMENTAL_EPOCHS}]")
         current_lr = trainer.get_learning_rate()
         print(f"Current learning rate: {current_lr:.6f}")
 
@@ -298,13 +294,13 @@ def incremental_learning(base_model, config, base_accuracy):
 
         # 训练
         train_loss, train_acc = trainer.train_incremental_epoch(
-            train_loader, epoch, config.NUM_KNOWN_CLASSES
+            train_loader, epoch, cfg.NUM_KNOWN_CLASSES
         )
         print(f"Train Loss: {train_loss:.4f}, Train Acc: {train_acc:.2f}%")
 
         # 评估
         all_acc, old_acc, new_acc = trainer.evaluate_incremental(
-            test_loader, config.NUM_KNOWN_CLASSES
+            test_loader, cfg.NUM_KNOWN_CLASSES
         )
 
         print("Test Results:")
@@ -325,7 +321,7 @@ def incremental_learning(base_model, config, base_accuracy):
                 epoch=epoch,
                 auroc=0,
                 accuracy=all_acc,
-                filepath=os.path.join(config.CHECKPOINT_DIR, "incremental_model.pth"),
+                filepath=os.path.join(cfg.CHECKPOINT_DIR, "incremental_model.pth"),
             )
             print(
                 f"Saved best incremental model with overall accuracy: {best_avg_accuracy:.2f}%"
@@ -335,7 +331,7 @@ def incremental_learning(base_model, config, base_accuracy):
             best_new_accuracy = new_acc
 
         # 保存详细结果
-        with open(os.path.join(config.OUTPUT_DIR, "incremental_results.txt"), "w") as f:
+        with open(os.path.join(cfg.OUTPUT_DIR, "incremental_results.txt"), "w") as f:
             f.write(f"Incremental Learning Results (Epoch {epoch + 1})\n")
             f.write("=================================\n")
             f.write(f"Overall Accuracy (60 classes): {all_acc:.2f}%\n")
@@ -376,9 +372,6 @@ def main():
     # 设置随机种子
     set_seed(42)
 
-    # 配置
-    config = Config()
-
     print("=" * 80)
     print("Incremental Learning with Vision Transformer Large (ViT-L/16)")
     print("Phase 1: Train on 50 classes")
@@ -386,7 +379,7 @@ def main():
     print("=" * 80)
 
     # 检查是否已有基础模型
-    base_model_path = os.path.join(config.CHECKPOINT_DIR, "base_model.pth")
+    base_model_path = os.path.join(cfg.CHECKPOINT_DIR, "base_model.pth")
 
     if os.path.exists(base_model_path):
         print(f"\nFound existing base model at {base_model_path}")
@@ -394,9 +387,9 @@ def main():
 
         # 创建模型并加载权重
         model = VisionTransformerOOD(
-            num_classes=config.NUM_KNOWN_CLASSES,
-            model_path=config.MODEL_PATH,
-            freeze_layers=config.FREEZE_LAYERS,
+            num_classes=cfg.NUM_KNOWN_CLASSES,
+            model_path=cfg.MODEL_PATH,
+            freeze_layers=cfg.FREEZE_LAYERS,
         )
         checkpoint = load_checkpoint(base_model_path, model)
         print(
@@ -407,16 +400,16 @@ def main():
         # 询问是否重新训练
         response = input("\nDo you want to retrain the base model? (y/n): ").lower()
         if response == "y":
-            model, base_accuracy = train_base_model(config)
+            model, base_accuracy = train_base_model(cfg)
         else:
             print("Using existing base model.")
             base_accuracy = checkpoint.get("accuracy", 0)
     else:
         # 训练基础模型
-        model, base_accuracy = train_base_model(config)
+        model, base_accuracy = train_base_model(cfg)
 
     # 增量学习
-    final_model = incremental_learning(model, config, base_accuracy)
+    final_model = incremental_learning(model, cfg, base_accuracy)
 
     print("\nTraining completed successfully!")
 

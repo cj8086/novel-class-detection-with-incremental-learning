@@ -6,10 +6,10 @@ import os
 import pickle
 import random
 import torchvision.transforms as transforms
-
 from PIL import Image
 from torch.utils.data import Dataset
 
+from config import cfg
 
 class CIFAR100Dataset(Dataset):
     """CIFAR-100数据集"""
@@ -214,22 +214,22 @@ class ReplayBuffer:
         return list(zip(self.data, self.labels))
 
 
-def get_transforms(config):
+def get_transforms():
     """获取数据变换"""
 
-    if config.USE_DATA_AUGMENTATION:
+    if cfg.USE_DATA_AUGMENTATION:
         # 使用数据增强
         train_transform = transforms.Compose(
             [
                 transforms.Resize(
-                    config.INPUT_SIZE,
+                    cfg.INPUT_SIZE,
                     interpolation=transforms.InterpolationMode.BICUBIC,
                 ),
-                transforms.RandomCrop(config.INPUT_SIZE, padding=4),
+                transforms.RandomCrop(cfg.INPUT_SIZE, padding=4),
                 transforms.RandomHorizontalFlip(),
                 transforms.ToTensor(),
                 transforms.Normalize(
-                    mean=config.PRETRAINED_MEAN, std=config.PRETRAINED_STD
+                    mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD
                 ),
             ]
         )
@@ -238,13 +238,13 @@ def get_transforms(config):
         train_transform = transforms.Compose(
             [
                 transforms.Resize(
-                    config.INPUT_SIZE,
+                    cfg.INPUT_SIZE,
                     interpolation=transforms.InterpolationMode.BICUBIC,
                 ),
-                transforms.CenterCrop(config.INPUT_SIZE),
+                transforms.CenterCrop(cfg.INPUT_SIZE),
                 transforms.ToTensor(),
                 transforms.Normalize(
-                    mean=config.PRETRAINED_MEAN, std=config.PRETRAINED_STD
+                    mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD
                 ),
             ]
         )
@@ -253,12 +253,12 @@ def get_transforms(config):
     test_transform = transforms.Compose(
         [
             transforms.Resize(
-                config.INPUT_SIZE, interpolation=transforms.InterpolationMode.BICUBIC
+                cfg.INPUT_SIZE, interpolation=transforms.InterpolationMode.BICUBIC
             ),
-            transforms.CenterCrop(config.INPUT_SIZE),
+            transforms.CenterCrop(cfg.INPUT_SIZE),
             transforms.ToTensor(),
             transforms.Normalize(
-                mean=config.PRETRAINED_MEAN, std=config.PRETRAINED_STD
+                mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD
             ),
         ]
     )

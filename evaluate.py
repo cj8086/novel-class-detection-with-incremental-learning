@@ -13,13 +13,13 @@ import seaborn as sns
 from torch.utils.data import DataLoader
 from sklearn.metrics import confusion_matrix
 
-from config import Config
 from dataset import IncrementalCIFAR100Dataset, get_transforms
 from model import VisionTransformerOOD
 from utils import load_checkpoint
+from config import cfg
 
 
-def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
+def evaluate_incremental_model(checkpoint_path, phase="incremental"):
     """评估增量学习模型"""
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -27,18 +27,18 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
 
     # 确定模型类别数
     if phase == "base":
-        num_classes = config.NUM_KNOWN_CLASSES
-        test_range = [0, config.NUM_KNOWN_CLASSES]
+        num_classes = cfg.NUM_KNOWN_CLASSES
+        test_range = [0, cfg.NUM_KNOWN_CLASSES]
     else:  # incremental
-        num_classes = config.NUM_TOTAL_CLASSES
-        test_range = [0, config.NUM_TOTAL_CLASSES]
+        num_classes = cfg.NUM_TOTAL_CLASSES
+        test_range = [0, cfg.NUM_TOTAL_CLASSES]
 
     # 数据集
     print("\nLoading test dataset...")
-    _, test_transform = get_transforms(config)
+    _, test_transform = get_transforms()
 
     test_dataset = IncrementalCIFAR100Dataset(
-        root=config.DATA_ROOT,
+        root=cfg.DATA_ROOT,
         train=False,
         class_range=test_range,
         transform=test_transform,
@@ -46,9 +46,9 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
 
     test_loader = DataLoader(
         test_dataset,
-        batch_size=config.BATCH_SIZE,
+        batch_size=cfg.BATCH_SIZE,
         shuffle=False,
-        num_workers=config.NUM_WORKERS,
+        num_workers=cfg.NUM_WORKERS,
         pin_memory=True,
     )
 
@@ -59,7 +59,7 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
     print("\nCreating model...")
     print(f"Model has {num_classes} output classes")
     model = VisionTransformerOOD(
-        num_classes=num_classes, model_path=config.MODEL_PATH, freeze_layers=0
+        num_classes=num_classes, model_path=cfg.MODEL_PATH, freeze_layers=0
     )
 
     # 加载检查点
@@ -112,7 +112,7 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
     # 如果是增量学习，分别计算新旧类准确率
     if phase == "incremental":
         # 旧类准确率
-        old_mask = all_targets < config.NUM_KNOWN_CLASSES
+        old_mask = all_targets < cfg.NUM_KNOWN_CLASSES
         old_accuracy = (
             100.0
             * (all_predictions[old_mask] == all_targets[old_mask]).sum()
@@ -120,7 +120,7 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
         )
 
         # 新类准确率
-        new_mask = all_targets >= config.NUM_KNOWN_CLASSES
+        new_mask = all_targets >= cfg.NUM_KNOWN_CLASSES
         new_accuracy = (
             100.0
             * (all_predictions[new_mask] == all_targets[new_mask]).sum()
@@ -136,7 +136,7 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
         print("=" * 60)
 
         # 保存结果
-        results_path = os.path.join(config.OUTPUT_DIR, "evaluation_results.txt")
+        results_path = os.path.join(cfg.OUTPUT_DIR, "evaluation_results.txt")
         with open(results_path, "w") as f:
             f.write("Incremental Learning Evaluation Results\n")
             f.write("=====================================\n")
@@ -183,7 +183,7 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
         ax2.set_yticklabels(new_classes)
 
         plt.tight_layout()
-        cm_path = os.path.join(config.OUTPUT_DIR, "confusion_matrix.png")
+        cm_path = os.path.join(cfg.OUTPUT_DIR, "confusion_matrix.png")
         plt.savefig(cm_path, dpi=300, bbox_inches="tight")
         print(f"Confusion matrix saved to: {cm_path}")
 
@@ -209,7 +209,7 @@ def evaluate_incremental_model(checkpoint_path, config, phase="incremental"):
         plt.legend()
         plt.grid(axis="y", alpha=0.3)
 
-        bar_path = os.path.join(config.OUTPUT_DIR, "per_class_accuracy.png")
+        bar_path = os.path.join(cfg.OUTPUT_DIR, "per_class_accuracy.png")
         plt.savefig(bar_path, dpi=300, bbox_inches="tight")
         print(f"Per-class accuracy plot saved to: {bar_path}")
 
@@ -237,16 +237,13 @@ def main():
     )
     args = parser.parse_args()
 
-    # 配置
-    config = Config()
-
     print("=" * 80)
     print("Incremental Learning Evaluation")
     print("Model: Vision Transformer Large (ViT-L/16)")
     print("=" * 80)
 
     # 评估
-    accuracy = evaluate_incremental_model(args.checkpoint, config, args.phase)
+    accuracy = evaluate_incremental_model(args.checkpoint, args.phase)
 
 
 if __name__ == "__main__":

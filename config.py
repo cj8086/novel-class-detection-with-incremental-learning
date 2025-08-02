@@ -65,3 +65,5 @@ class Config:
         """创建必要的目录"""
         os.makedirs(self.OUTPUT_DIR, exist_ok=True)
         os.makedirs(self.CHECKPOINT_DIR, exist_ok=True)
+
+cfg = Config()

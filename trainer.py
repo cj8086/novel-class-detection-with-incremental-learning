@@ -11,32 +11,31 @@ from sklearn.metrics import roc_auc_score
 
 from ood_detectors import MahalanobisDetector
 from model import IncrementalLearner
-
+from config import cfg
 
 class Trainer:
     """训练器类"""
 
-    def __init__(self, model, optimizer, scheduler, device, config):
+    def __init__(self, model, optimizer, scheduler, device):
         self.model = model
         self.optimizer = optimizer
         self.scheduler = scheduler
         self.device = device
-        self.config = config
         self.criterion = nn.CrossEntropyLoss()
 
         # 创建Mahalanobis检测器
         self.mahalanobis_detector = MahalanobisDetector(
-            config.NUM_KNOWN_CLASSES,
+            cfg.NUM_KNOWN_CLASSES,
             model.feat_dim,
-            use_relative=config.USE_RELATIVE_MAHALANOBIS,
-            normalize_features=config.NORMALIZE_FEATURES,
+            use_relative=cfg.USE_RELATIVE_MAHALANOBIS,
+            normalize_features=cfg.NORMALIZE_FEATURES,
         )
 
         # 梯度累积相关
-        self.grad_accumulation_steps = config.GRAD_ACCUMULATION_STEPS
-        self.effective_batch_size = config.BATCH_SIZE * config.GRAD_ACCUMULATION_STEPS
+        self.grad_accumulation_steps = cfg.GRAD_ACCUMULATION_STEPS
+        self.effective_batch_size = cfg.BATCH_SIZE * cfg.GRAD_ACCUMULATION_STEPS
         print(
-            f"Effective batch size: {self.effective_batch_size} (batch_size={config.BATCH_SIZE} x grad_accum={config.GRAD_ACCUMULATION_STEPS})"
+            f"Effective batch size: {self.effective_batch_size} (batch_size={cfg.BATCH_SIZE} x grad_accum={cfg.GRAD_ACCUMULATION_STEPS})"
         )
 
     def train_epoch(self, train_loader, epoch):
@@ -72,7 +71,7 @@ class Trainer:
             if (batch_idx + 1) % self.grad_accumulation_steps == 0:
                 # 梯度裁剪
                 torch.nn.utils.clip_grad.clip_grad_norm_(
-                    self.model.parameters(), max_norm=self.config.GRAD_NORM_CLIP
+                    self.model.parameters(), max_norm=self.cfg.GRAD_NORM_CLIP
                 )
 
                 # 更新参数
@@ -106,7 +105,7 @@ class Trainer:
         # 处理最后不足累积步数的批次
         if (batch_idx + 1) % self.grad_accumulation_steps != 0:
             torch.nn.utils.clip_grad.clip_grad_norm_(
-                self.model.parameters(), max_norm=self.config.GRAD_NORM_CLIP
+                self.model.parameters(), max_norm=self.cfg.GRAD_NORM_CLIP
             )
             self.optimizer.step()
             self.optimizer.zero_grad()
@@ -171,8 +170,8 @@ class Trainer:
 class IncrementalTrainer(Trainer):
     """增量学习训练器"""
 
-    def __init__(self, model, optimizer, scheduler, device, config, old_model=None):
-        super().__init__(model, optimizer, scheduler, device, config)
+    def __init__(self, model, optimizer, scheduler, device,old_model=None):
+        super().__init__(model, optimizer, scheduler, device)
         self.old_model = old_model
         self.incremental_learner = IncrementalLearner(model, old_model)
 
@@ -231,7 +230,7 @@ class IncrementalTrainer(Trainer):
                 dist_loss = 0
                 if (
                     self.old_model is not None
-                    and self.config.USE_KNOWLEDGE_DISTILLATION
+                    and self.cfg.USE_KNOWLEDGE_DISTILLATION
                 ):
                     # 只对包含旧类的样本进行蒸馏
                     old_classes_mask = targets < num_old_classes
@@ -244,7 +243,7 @@ class IncrementalTrainer(Trainer):
                         dist_loss = self.incremental_learner.compute_distillation_loss(
                             outputs[old_classes_mask],
                             old_outputs,
-                            self.config.TEMPERATURE,
+                            self.cfg.TEMPERATURE,
                         )
 
                 # 动态调整损失权重 - 更细致的调整策略
@@ -259,9 +258,9 @@ class IncrementalTrainer(Trainer):
                     distillation_weight = 0.25
                 else:
                     classification_weight = (
-                        self.config.CLASSIFICATION_WEIGHT
+                        self.cfg.CLASSIFICATION_WEIGHT
                     )  # 后续使用配置值
-                    distillation_weight = self.config.DISTILLATION_WEIGHT
+                    distillation_weight = self.cfg.DISTILLATION_WEIGHT
 
                 # 总损失
                 if isinstance(dist_loss, torch.Tensor) and dist_loss > 0:
@@ -289,7 +288,7 @@ class IncrementalTrainer(Trainer):
             if (batch_idx + 1) % self.grad_accumulation_steps == 0:
                 # 梯度裁剪
                 torch.nn.utils.clip_grad.clip_grad_norm_(
-                    self.model.parameters(), max_norm=self.config.GRAD_NORM_CLIP
+                    self.model.parameters(), max_norm=self.cfg.GRAD_NORM_CLIP
                 )
 
                 # 更新参数
@@ -334,7 +333,7 @@ class IncrementalTrainer(Trainer):
         # 处理最后不足累积步数的批次
         if (batch_idx + 1) % self.grad_accumulation_steps != 0:
             torch.nn.utils.clip_grad.clip_grad_norm_(
-                self.model.parameters(), max_norm=self.config.GRAD_NORM_CLIP
+                self.model.parameters(), max_norm=self.cfg.GRAD_NORM_CLIP
             )
             self.optimizer.step()
             self.optimizer.zero_grad()
@@ -398,7 +397,7 @@ class IncrementalTrainer(Trainer):
         return all_accuracy, old_accuracy, new_accuracy
 
 
-def create_optimizer(model, config, incremental=False):
+def create_optimizer(model, incremental=False):
     """创建优化器 - 使用SGD"""
     if incremental:
         # 增量学习使用不同的学习率策略
@@ -414,39 +413,39 @@ def create_optimizer(model, config, incremental=False):
 
         param_groups = [
             # backbone使用较小的学习率
-            {"params": backbone_params, "lr": config.INCREMENTAL_LR * 0.1},
+            {"params": backbone_params, "lr": cfg.INCREMENTAL_LR * 0.1},
             # 分类器使用标准学习率（新旧类会在训练中通过损失权重区分）
-            {"params": classifier_params, "lr": config.INCREMENTAL_LR},
+            {"params": classifier_params, "lr": cfg.INCREMENTAL_LR},
         ]
 
         optimizer = torch.optim.SGD(
-            param_groups, momentum=config.MOMENTUM, weight_decay=config.WEIGHT_DECAY
+            param_groups, momentum=cfg.MOMENTUM, weight_decay=cfg.WEIGHT_DECAY
         )
     else:
-        lr = config.LEARNING_RATE
+        lr = cfg.LEARNING_RATE
         optimizer = torch.optim.SGD(
             model.parameters(),
             lr=lr,
-            momentum=config.MOMENTUM,
-            weight_decay=config.WEIGHT_DECAY,
+            momentum=cfg.MOMENTUM,
+            weight_decay=cfg.WEIGHT_DECAY,
         )
 
     return optimizer
 
 
-def create_scheduler(optimizer, config, total_steps):
+def create_scheduler(optimizer, total_steps):
     """创建学习率调度器 - 模仿论文设置"""
     from torch.optim.lr_scheduler import LambdaLR
 
     def lr_schedule(step):
         """Linear warmup followed by cosine decay"""
-        if step < config.WARMUP_STEPS:
+        if step < cfg.WARMUP_STEPS:
             # Linear warmup
-            return float(step) / float(max(1, config.WARMUP_STEPS))
+            return float(step) / float(max(1, cfg.WARMUP_STEPS))
         else:
             # Cosine decay
-            progress = float(step - config.WARMUP_STEPS) / float(
-                max(1, total_steps - config.WARMUP_STEPS)
+            progress = float(step - cfg.WARMUP_STEPS) / float(
+                max(1, total_steps - cfg.WARMUP_STEPS)
             )
             return 0.5 * (1.0 + np.cos(np.pi * progress))
 
