@@ -5,7 +5,6 @@
 第二阶段：增量学习10个新类（每类50个样本）
 """
 
-import os
 import torch
 from torch.utils.data import DataLoader, ConcatDataset
 import copy
@@ -126,7 +125,7 @@ def train_base_model():
                         epoch=epoch,
                         auroc=0,  # 不计算AUROC
                         accuracy=accuracy,
-                        filepath=os.path.join(cfg.CHECKPOINT_DIR, "base_model.pth"),
+                        filepath=cfg.CHECKPOINT_DIR / "base_model.pth",
                     )
                     print(f"Saved best base model with accuracy: {best_accuracy:.2f}%")
 
@@ -318,7 +317,7 @@ def incremental_learning(base_model, base_accuracy):
                 epoch=epoch,
                 auroc=0,
                 accuracy=all_acc,
-                filepath=os.path.join(cfg.CHECKPOINT_DIR, "incremental_model.pth"),
+                filepath=cfg.CHECKPOINT_DIR / "incremental_model.pth",
             )
             print(
                 f"Saved best incremental model with overall accuracy: {best_avg_accuracy:.2f}%"
@@ -328,7 +327,7 @@ def incremental_learning(base_model, base_accuracy):
             best_new_accuracy = new_acc
 
         # 保存详细结果
-        with open(os.path.join(cfg.OUTPUT_DIR, "incremental_results.txt"), "w") as f:
+        with open(cfg.OUTPUT_DIR / "incremental_results.txt", "w") as f:
             f.write(f"Incremental Learning Results (Epoch {epoch + 1})\n")
             f.write("=================================\n")
             f.write(f"Overall Accuracy (60 classes): {all_acc:.2f}%\n")
@@ -379,9 +378,9 @@ def main():
     print("=" * 80)
 
     # 检查是否已有基础模型
-    base_model_path = os.path.join(cfg.CHECKPOINT_DIR, "base_model.pth")
+    base_model_path = cfg.CHECKPOINT_DIR / "base_model.pth"
 
-    if os.path.exists(base_model_path):
+    if base_model_path.exists():
         print(f"\nFound existing base model at {base_model_path}")
         print("Loading base model...")
 
@@ -391,7 +390,7 @@ def main():
             model_path=cfg.MODEL_PATH,
             freeze_layers=cfg.FREEZE_LAYERS,
         )
-        checkpoint = load_checkpoint(base_model_path, model)
+        checkpoint = load_checkpoint(str(base_model_path), model)
         print(
             f"Loaded base model from epoch {checkpoint.get('epoch', 'N/A')} "
             f"with accuracy {checkpoint.get('accuracy', 'N/A'):.2f}%"
