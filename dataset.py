@@ -2,10 +2,10 @@
 CIFAR-100数据集处理
 """
 
-import os
 import pickle
 import random
 import torchvision.transforms as transforms
+from pathlib import Path
 from PIL import Image
 from torch.utils.data import Dataset
 
@@ -27,9 +27,9 @@ class CIFAR100Dataset(Dataset):
 
         # 加载数据
         if train:
-            file_path = os.path.join(root, "train")
+            file_path = Path(root) / "train"
         else:
-            file_path = os.path.join(root, "test")
+            file_path = Path(root) / "test"
 
         with open(file_path, "rb") as f:
             entry = pickle.load(f, encoding="latin1")
@@ -100,9 +100,9 @@ class IncrementalCIFAR100Dataset(Dataset):
 
         # 加载数据
         if train:
-            file_path = os.path.join(root, "train")
+            file_path = Path(root) / "train"
         else:
-            file_path = os.path.join(root, "test")
+            file_path = Path(root) / "test"
 
         with open(file_path, "rb") as f:
             entry = pickle.load(f, encoding="latin1")
