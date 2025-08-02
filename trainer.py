@@ -71,7 +71,7 @@ class Trainer:
             if (batch_idx + 1) % self.grad_accumulation_steps == 0:
                 # 梯度裁剪
                 torch.nn.utils.clip_grad.clip_grad_norm_(
-                    self.model.parameters(), max_norm=self.cfg.GRAD_NORM_CLIP
+                    self.model.parameters(), max_norm=cfg.GRAD_NORM_CLIP
                 )
 
                 # 更新参数
@@ -105,7 +105,7 @@ class Trainer:
         # 处理最后不足累积步数的批次
         if (batch_idx + 1) % self.grad_accumulation_steps != 0:
             torch.nn.utils.clip_grad.clip_grad_norm_(
-                self.model.parameters(), max_norm=self.cfg.GRAD_NORM_CLIP
+                self.model.parameters(), max_norm=cfg.GRAD_NORM_CLIP
             )
             self.optimizer.step()
             self.optimizer.zero_grad()
@@ -230,7 +230,7 @@ class IncrementalTrainer(Trainer):
                 dist_loss = 0
                 if (
                     self.old_model is not None
-                    and self.cfg.USE_KNOWLEDGE_DISTILLATION
+                    and cfg.USE_KNOWLEDGE_DISTILLATION
                 ):
                     # 只对包含旧类的样本进行蒸馏
                     old_classes_mask = targets < num_old_classes
@@ -243,7 +243,7 @@ class IncrementalTrainer(Trainer):
                         dist_loss = self.incremental_learner.compute_distillation_loss(
                             outputs[old_classes_mask],
                             old_outputs,
-                            self.cfg.TEMPERATURE,
+                            cfg.TEMPERATURE,
                         )
 
                 # 动态调整损失权重 - 更细致的调整策略
@@ -258,9 +258,9 @@ class IncrementalTrainer(Trainer):
                     distillation_weight = 0.25
                 else:
                     classification_weight = (
-                        self.cfg.CLASSIFICATION_WEIGHT
+                        cfg.CLASSIFICATION_WEIGHT
                     )  # 后续使用配置值
-                    distillation_weight = self.cfg.DISTILLATION_WEIGHT
+                    distillation_weight = cfg.DISTILLATION_WEIGHT
 
                 # 总损失
                 if isinstance(dist_loss, torch.Tensor) and dist_loss > 0:
@@ -288,7 +288,7 @@ class IncrementalTrainer(Trainer):
             if (batch_idx + 1) % self.grad_accumulation_steps == 0:
                 # 梯度裁剪
                 torch.nn.utils.clip_grad.clip_grad_norm_(
-                    self.model.parameters(), max_norm=self.cfg.GRAD_NORM_CLIP
+                    self.model.parameters(), max_norm=cfg.GRAD_NORM_CLIP
                 )
 
                 # 更新参数
@@ -333,7 +333,7 @@ class IncrementalTrainer(Trainer):
         # 处理最后不足累积步数的批次
         if (batch_idx + 1) % self.grad_accumulation_steps != 0:
             torch.nn.utils.clip_grad.clip_grad_norm_(
-                self.model.parameters(), max_norm=self.cfg.GRAD_NORM_CLIP
+                self.model.parameters(), max_norm=cfg.GRAD_NORM_CLIP
             )
             self.optimizer.step()
             self.optimizer.zero_grad()

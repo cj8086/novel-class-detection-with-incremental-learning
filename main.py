@@ -11,12 +11,9 @@ from torch.utils.data import DataLoader, ConcatDataset
 import copy
 import numpy as np
 
+# from config import Config
 from config import cfg
-from dataset import (
-    CIFAR100Dataset,
-    IncrementalCIFAR100Dataset,
-    get_transforms,
-)
+from dataset import CIFAR100Dataset, IncrementalCIFAR100Dataset, get_transforms
 from model import VisionTransformerOOD
 from trainer import Trainer, IncrementalTrainer, create_optimizer, create_scheduler
 from utils import set_seed, save_checkpoint, load_checkpoint
@@ -33,7 +30,7 @@ def train_base_model():
 
     # 数据集
     print("\nLoading datasets...")
-    train_transform, test_transform = get_transforms(cfg)
+    train_transform, test_transform = get_transforms()
 
     train_dataset = CIFAR100Dataset(
         root=cfg.DATA_ROOT,
@@ -79,10 +76,10 @@ def train_base_model():
     model = model.to(device)
 
     # 优化器和调度器
-    optimizer = create_optimizer(model, cfg, incremental=False)
+    optimizer = create_optimizer(model, incremental=False)
     steps_per_epoch = len(train_loader) // cfg.GRAD_ACCUMULATION_STEPS
     total_steps = steps_per_epoch * cfg.EPOCHS
-    scheduler = create_scheduler(optimizer, cfg, total_steps)
+    scheduler = create_scheduler(optimizer, total_steps)
 
     # 训练器
     trainer = Trainer(
@@ -161,7 +158,7 @@ def incremental_learning(base_model, base_accuracy):
 
     # 数据集
     print("\nLoading incremental datasets...")
-    train_transform, test_transform = get_transforms(cfg)
+    train_transform, test_transform = get_transforms()
 
     # 新类数据（Few-shot）
     new_train_dataset = IncrementalCIFAR100Dataset(
@@ -237,7 +234,7 @@ def incremental_learning(base_model, base_accuracy):
     print(f"  Effective batch size: {cfg.BATCH_SIZE * cfg.GRAD_ACCUMULATION_STEPS}")
 
     # 优化器（使用更小的学习率）
-    optimizer = create_optimizer(base_model, cfg, incremental=True)
+    optimizer = create_optimizer(base_model, incremental=True)
     steps_per_epoch = len(train_loader) // cfg.GRAD_ACCUMULATION_STEPS
     total_steps = steps_per_epoch * cfg.INCREMENTAL_EPOCHS
 
@@ -372,6 +369,9 @@ def main():
     # 设置随机种子
     set_seed(42)
 
+    # 配置
+    # config = Config()
+
     print("=" * 80)
     print("Incremental Learning with Vision Transformer Large (ViT-L/16)")
     print("Phase 1: Train on 50 classes")
@@ -400,16 +400,16 @@ def main():
         # 询问是否重新训练
         response = input("\nDo you want to retrain the base model? (y/n): ").lower()
         if response == "y":
-            model, base_accuracy = train_base_model(cfg)
+            model, base_accuracy = train_base_model()
         else:
             print("Using existing base model.")
             base_accuracy = checkpoint.get("accuracy", 0)
     else:
         # 训练基础模型
-        model, base_accuracy = train_base_model(cfg)
+        model, base_accuracy = train_base_model()
 
     # 增量学习
-    final_model = incremental_learning(model, cfg, base_accuracy)
+    final_model = incremental_learning(model, base_accuracy)
 
     print("\nTraining completed successfully!")
 
