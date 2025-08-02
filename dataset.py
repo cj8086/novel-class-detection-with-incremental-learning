@@ -1,18 +1,18 @@
 """
-CIFAR-100数据集处理
+CIFAR-100数据集处理 (使用torchvision实现)
 """
 
-import pickle
 import random
 import torchvision.transforms as transforms
-from pathlib import Path
-from PIL import Image
+from torchvision.datasets import CIFAR100
 from torch.utils.data import Dataset
 
 from config import cfg
+from PIL import Image
+
 
 class CIFAR100Dataset(Dataset):
-    """CIFAR-100数据集"""
+    """CIFAR-100数据集 (使用torchvision实现)"""
 
     def __init__(self, root, train=True, known_classes=None, transform=None):
         self.root = root
@@ -25,20 +25,16 @@ class CIFAR100Dataset(Dataset):
         else:
             self.known_classes = known_classes
 
-        # 加载数据
-        if train:
-            file_path = Path(root) / "train"
-        else:
-            file_path = Path(root) / "test"
+        # 使用torchvision加载数据集
+        self.dataset = CIFAR100(
+            root=root,
+            train=train,
+            download=True,  # 自动下载数据集
+        )
 
-        with open(file_path, "rb") as f:
-            entry = pickle.load(f, encoding="latin1")
-            self.data = entry["data"]
-            self.labels = entry["fine_labels"]
-
-        # 重塑数据
-        self.data = self.data.reshape(-1, 3, 32, 32)
-        self.data = self.data.transpose((0, 2, 3, 1))  # HWC格式
+        # 获取原始数据和标签
+        self.data = self.dataset.data
+        self.labels = self.dataset.targets
 
         # 过滤数据
         if train:
@@ -80,7 +76,7 @@ class CIFAR100Dataset(Dataset):
 
 
 class IncrementalCIFAR100Dataset(Dataset):
-    """增量学习CIFAR-100数据集"""
+    """增量学习CIFAR-100数据集 (使用torchvision实现)"""
 
     def __init__(
         self, root, train=True, class_range=None, samples_per_class=0, transform=None
@@ -98,20 +94,16 @@ class IncrementalCIFAR100Dataset(Dataset):
         # 每类样本数限制（用于Few-shot）
         self.samples_per_class = samples_per_class
 
-        # 加载数据
-        if train:
-            file_path = Path(root) / "train"
-        else:
-            file_path = Path(root) / "test"
+        # 使用torchvision加载数据集
+        self.dataset = CIFAR100(
+            root=root,
+            train=train,
+            download=True,  # 自动下载数据集
+        )
 
-        with open(file_path, "rb") as f:
-            entry = pickle.load(f, encoding="latin1")
-            self.data = entry["data"]
-            self.labels = entry["fine_labels"]
-
-        # 重塑数据
-        self.data = self.data.reshape(-1, 3, 32, 32)
-        self.data = self.data.transpose((0, 2, 3, 1))  # HWC格式
+        # 获取原始数据和标签
+        self.data = self.dataset.data
+        self.labels = self.dataset.targets
 
         # 过滤数据 - 只保留指定范围的类别
         indices = [
@@ -121,7 +113,7 @@ class IncrementalCIFAR100Dataset(Dataset):
         self.labels = [self.labels[i] for i in indices]
 
         # Few-shot采样
-        if train and self.samples_per_class is not None:
+        if train and self.samples_per_class > 0:
             self._few_shot_sampling()
 
         # 统计每个类的样本数
@@ -228,9 +220,7 @@ def get_transforms():
                 transforms.RandomCrop(cfg.INPUT_SIZE, padding=4),
                 transforms.RandomHorizontalFlip(),
                 transforms.ToTensor(),
-                transforms.Normalize(
-                    mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD
-                ),
+                transforms.Normalize(mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD),
             ]
         )
     else:
@@ -243,9 +233,7 @@ def get_transforms():
                 ),
                 transforms.CenterCrop(cfg.INPUT_SIZE),
                 transforms.ToTensor(),
-                transforms.Normalize(
-                    mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD
-                ),
+                transforms.Normalize(mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD),
             ]
         )
 
@@ -257,9 +245,7 @@ def get_transforms():
             ),
             transforms.CenterCrop(cfg.INPUT_SIZE),
             transforms.ToTensor(),
-            transforms.Normalize(
-                mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD
-            ),
+            transforms.Normalize(mean=cfg.PRETRAINED_MEAN, std=cfg.PRETRAINED_STD),
         ]
     )
 

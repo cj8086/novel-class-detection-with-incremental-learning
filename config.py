@@ -10,7 +10,7 @@ class Config:
 
     # 路径设置
     ROOT_DIR = Path(__file__).resolve().parent
-    DATA_ROOT = ROOT_DIR / "datasets" / "cifar-100-python"
+    DATA_ROOT = ROOT_DIR / "datasets"
     MODEL_PATH = ROOT_DIR / "models" / "pytorch_model.bin"
     OUTPUT_DIR = ROOT_DIR / "outputs"
     CHECKPOINT_DIR = OUTPUT_DIR / "checkpoints"
