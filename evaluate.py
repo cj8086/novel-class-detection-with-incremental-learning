@@ -3,12 +3,12 @@
 评估脚本 - 增量学习
 """
 
-import os
 import argparse
 import torch
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
+from pathlib import Path
 
 from torch.utils.data import DataLoader
 from sklearn.metrics import confusion_matrix
@@ -136,7 +136,7 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
         print("=" * 60)
 
         # 保存结果
-        results_path = os.path.join(cfg.OUTPUT_DIR, "evaluation_results.txt")
+        results_path = cfg.OUTPUT_DIR / "evaluation_results.txt"
         with open(results_path, "w") as f:
             f.write("Incremental Learning Evaluation Results\n")
             f.write("=====================================\n")
@@ -183,7 +183,7 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
         ax2.set_yticklabels(new_classes)
 
         plt.tight_layout()
-        cm_path = os.path.join(cfg.OUTPUT_DIR, "confusion_matrix.png")
+        cm_path = cfg.OUTPUT_DIR / "confusion_matrix.png"
         plt.savefig(cm_path, dpi=300, bbox_inches="tight")
         print(f"Confusion matrix saved to: {cm_path}")
 
@@ -209,7 +209,7 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
         plt.legend()
         plt.grid(axis="y", alpha=0.3)
 
-        bar_path = os.path.join(cfg.OUTPUT_DIR, "per_class_accuracy.png")
+        bar_path = cfg.OUTPUT_DIR / "per_class_accuracy.png"
         plt.savefig(bar_path, dpi=300, bbox_inches="tight")
         print(f"Per-class accuracy plot saved to: {bar_path}")
 
