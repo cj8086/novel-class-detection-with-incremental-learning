@@ -397,7 +397,7 @@ class IncrementalTrainer(Trainer):
         return all_accuracy, old_accuracy, new_accuracy
 
 
-def create_optimizer(model, incremental=False):
+def create_optimizer(model: nn.Module, incremental=False):
     """创建优化器 - 使用SGD"""
     if incremental:
         # 增量学习使用不同的学习率策略

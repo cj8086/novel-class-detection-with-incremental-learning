@@ -136,7 +136,7 @@ def train_base_model():
     return model, base_accuracy
 
 
-def incremental_learning(base_model, base_accuracy):
+def incremental_learning(base_model: VisionTransformerOOD, base_accuracy):
     """第二阶段：增量学习新类"""
     print("\n" + "=" * 80)
     print("Phase 2: Incremental Learning of 10 New Classes")
@@ -373,8 +373,8 @@ def main():
 
     print("=" * 80)
     print("Incremental Learning with Vision Transformer Large (ViT-L/16)")
-    print("Phase 1: Train on 50 classes")
-    print("Phase 2: Incrementally learn 10 new classes (50 samples each)")
+    print(f"Phase 1: Train on {cfg.NUM_KNOWN_CLASSES} classes")
+    print(f"Phase 2: Incrementally learn {cfg.NUM_NEW_CLASSES} new classes (50 samples each)")
     print("=" * 80)
 
     # 检查是否已有基础模型
