@@ -101,6 +101,13 @@ class VisionTransformerOOD(nn.Module):
         )
         print(f"Number of transformer blocks: {num_blocks}")
 
+        self.feature_enhancer = nn.Sequential(
+            nn.Linear(self.feat_dim, self.feat_dim),
+            nn.ReLU(),
+            nn.LayerNorm(self.feat_dim),
+            nn.Dropout(0.1)
+        )
+
     def _freeze_layers(self, freeze_layers):
         """冻结前N层"""
         # 冻结patch embedding
@@ -137,17 +144,17 @@ class VisionTransformerOOD(nn.Module):
         # 提取特征
         features = self.backbone(x)
 
+        # 特征增强
+        enhanced_features = self.feature_enhancer(features)
+
         # 特征归一化（可选）
         if return_features:
-            features_norm = F.normalize(features, p=2, dim=1)
-
+            features_norm = F.normalize(enhanced_features, p=2, dim=1)
+            return features_norm
         # 分类
-        logits = self.classifier(features)
-
-        if return_features:
-            return logits, features_norm
-        else:
-            return logits
+        logits = self.classifier(enhanced_features)
+        return logits
+        
 
     def increment_classes(self, num_new_classes):
         """增加新类别"""
