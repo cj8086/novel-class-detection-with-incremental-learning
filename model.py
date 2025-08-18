@@ -151,6 +151,8 @@ class VisionTransformerOOD(nn.Module):
 
     def increment_classes(self, num_new_classes):
         """增加新类别"""
+        device = next(self.parameters()).device
+
         in_features = self.classifier.in_features
         out_features = self.classifier.out_features
         weight = self.classifier.weight.data
@@ -159,6 +161,7 @@ class VisionTransformerOOD(nn.Module):
         # 创建新的分类头
         self.num_classes += num_new_classes
         self.classifier = nn.Linear(in_features, self.num_classes)
+        self.classifier.to(device)
 
         # 复制旧类的权重
         self.classifier.weight.data[:out_features] = weight
@@ -170,9 +173,9 @@ class VisionTransformerOOD(nn.Module):
         old_weight_std = weight.std().item()
 
         # 2. 使用相似的分布初始化新类权重
-        nn.init.normal_(
-            self.classifier.weight.data[out_features:], mean=0, std=old_weight_std
-        )
+        new_weight = torch.zeros((num_new_classes, in_features), device=device)
+        nn.init.normal_(new_weight, mean=0, std=old_weight_std)
+        self.classifier.weight.data[out_features:] = new_weight
 
         # 3. 调整新类权重的范数
         for i in range(out_features, self.num_classes):
