@@ -42,7 +42,7 @@ class MahalanobisDetector:
                 data = data.to(device)
 
                 # 提取特征
-                _, features = model(data, return_features=True)
+                features = model(data, return_features=True)
                 features = features.cpu().numpy()
 
                 # 按类别收集
@@ -185,7 +185,7 @@ class MahalanobisDetector:
                 data = data.to(device)
 
                 # 提取特征
-                _, features = model(data, return_features=True)
+                features = model(data, return_features=True)
                 features = features.cpu().numpy()
 
                 batch_size = len(features)
