@@ -121,6 +121,16 @@ class IncrementalCIFAR100Dataset(Dataset):
         for label in self.labels:
             self.class_counts[label] = self.class_counts.get(label, 0) + 1
 
+        if not train:
+            # 创建未知类标签：将不在class_range中的类标记为-1
+            new_labels = []
+            for label in self.labels:
+                if label in self.class_range:
+                    new_labels.append(label)
+                else:
+                    new_labels.append(-1)  # 未知类标记为-1
+            self.labels = new_labels
+
     def _few_shot_sampling(self):
         """Few-shot采样：每个类只保留指定数量的样本"""
         # 按类别组织数据

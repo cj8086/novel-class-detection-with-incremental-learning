@@ -5,6 +5,7 @@
 第二阶段：增量学习10个新类（每类50个样本）
 """
 
+
 import torch
 from torch.utils.data import DataLoader, ConcatDataset
 import copy
@@ -16,6 +17,7 @@ from dataset import CIFAR100Dataset, IncrementalCIFAR100Dataset, get_transforms
 from model import VisionTransformerOOD
 from trainer import Trainer, IncrementalTrainer, create_optimizer, create_scheduler
 from utils import set_seed, save_checkpoint, load_checkpoint
+from evaluate import evaluate_incremental_model
 
 
 def train_base_model():
@@ -374,7 +376,9 @@ def main():
     print("=" * 80)
     print("Incremental Learning with Vision Transformer Large (ViT-L/16)")
     print(f"Phase 1: Train on {cfg.NUM_KNOWN_CLASSES} classes")
-    print(f"Phase 2: Incrementally learn {cfg.NUM_NEW_CLASSES} new classes (50 samples each)")
+    print(
+        f"Phase 2: Incrementally learn {cfg.NUM_NEW_CLASSES} new classes (50 samples each)"
+    )
     print("=" * 80)
 
     # 检查是否已有基础模型
@@ -411,6 +415,22 @@ def main():
     final_model = incremental_learning(model, base_accuracy)
 
     print("\nTraining completed successfully!")
+    print("\nEvaluating incremental model...")
+
+    checkpoint_path = cfg.CHECKPOINT_DIR / "incremental_model.pth"
+    accuracy, auroc = evaluate_incremental_model(checkpoint_path, phase="incremental")
+    print(f"\nFinal Evaluation Results:")
+    print(f"Classification Accuracy: {accuracy:.2f}%")
+    print(f"OOD Detection AUROC: {auroc:.2f}%")
+
+    # 检查是否达到目标
+    if auroc >= 94.0:
+        print("\nSUCCESS: AUROC target achieved!")
+    else:
+        print("\nWARNING: AUROC target not reached. Consider:")
+        print("- Increasing feature normalization in Mahalanobis detector")
+        print("- Adjusting relative Mahalanobis distance parameters")
+        print("- Adding more diverse training samples for detector fitting")
 
 
 if __name__ == "__main__":

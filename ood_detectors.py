@@ -190,6 +190,8 @@ class MahalanobisDetector:
 
                 batch_size = len(features)
 
+                batch_labels = [1 if t >= 0 and t < self.num_classes else 0 for t in target]
+
                 if self.use_relative:
                     # Relative Mahalanobis Distance
                     # 1. 计算到每个类别中心的距离
@@ -229,6 +231,6 @@ class MahalanobisDetector:
 
                 all_scores.extend(scores)
                 # 标签：1表示已知类（in-distribution），0表示未知类（OOD）
-                all_labels.extend([1 if t >= 0 else 0 for t in target])
+                all_labels.extend(batch_labels)
 
         return np.array(all_scores), np.array(all_labels)

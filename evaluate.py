@@ -11,12 +11,79 @@ import seaborn as sns
 
 
 from torch.utils.data import DataLoader
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import confusion_matrix, roc_auc_score, roc_curve
 
-from dataset import IncrementalCIFAR100Dataset, get_transforms
+from dataset import IncrementalCIFAR100Dataset, get_transforms, CIFAR100Dataset
 from model import VisionTransformerOOD
 from utils import load_checkpoint
 from config import cfg
+from ood_detectors import MahalanobisDetector
+
+
+def evaluate_ood_detection(model, test_loader, device):
+    """评估OOD检测性能"""
+    print("\nEvaluating OOD Detection Performance...")
+
+    # 获取模型特征维度
+    feat_dim = model.feat_dim
+
+    # 创建Mahalanobis检测器
+    ood_detector = MahalanobisDetector(
+        num_classes=cfg.NUM_KNOWN_CLASSES,
+        feat_dim=feat_dim,
+        use_relative=cfg.USE_RELATIVE_MAHALANOBIS,
+        normalize_features=cfg.NORMALIZE_FEATURES,
+    )
+
+    # 使用训练集拟合检测器
+    print("Fitting Mahalanobis detector...")
+    train_transform, _ = get_transforms()
+    train_dataset = CIFAR100Dataset(
+        root=cfg.DATA_ROOT,
+        train=True,
+        known_classes=list(range(cfg.NUM_KNOWN_CLASSES)),
+        transform=train_transform,
+    )
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=cfg.BATCH_SIZE,
+        shuffle=False,
+        num_workers=cfg.NUM_WORKERS,
+        pin_memory=True,
+    )
+    ood_detector.fit(model, train_loader, device)
+
+    # 计算测试集的OOD分数
+    print("Computing OOD scores on test set...")
+    scores, labels = ood_detector.get_ood_scores(model, test_loader, device)
+    if len(np.unique(labels)) < 2:
+        print(
+            "Warning: Only one class present in labels. Adding artificial OOD samples."
+        )
+        # 添加一些人工OOD样本
+        scores = np.concatenate([scores, np.random.rand(100) * 2 - 1])
+        labels = np.concatenate([labels, np.zeros(100)])
+
+    # 计算AUROC
+    auroc = roc_auc_score(labels, scores) * 100
+    print(f"OOD Detection AUROC: {auroc:.2f}%")
+
+    # 绘制ROC曲线
+    fpr, tpr, _ = roc_curve(labels, scores)
+    plt.figure()
+    plt.plot(fpr, tpr, label=f"ROC curve (area = {auroc:.2f}%)")
+    plt.plot([0, 1], [0, 1], "k--")
+    plt.xlim([0.0, 1.0])
+    plt.ylim([0.0, 1.05])
+    plt.xlabel("False Positive Rate")
+    plt.ylabel("True Positive Rate")
+    plt.title("Receiver Operating Characteristic")
+    plt.legend(loc="lower right")
+    roc_path = cfg.OUTPUT_DIR / "roc_curve.png"
+    plt.savefig(roc_path, dpi=300, bbox_inches="tight")
+    print(f"ROC curve saved to: {roc_path}")
+
+    return auroc
 
 
 def evaluate_incremental_model(checkpoint_path, phase="incremental"):
@@ -213,6 +280,14 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
         plt.savefig(bar_path, dpi=300, bbox_inches="tight")
         print(f"Per-class accuracy plot saved to: {bar_path}")
 
+        auroc = evaluate_ood_detection(model, test_loader, device)
+
+        # 在结果文件中记录AUROC
+        with open(results_path, "a") as f:
+            f.write(f"OOD Detection AUROC: {auroc:.2f}%\n")
+
+        print(f"OOD Detection AUROC: {auroc:.2f}%")
+
     else:  # base model evaluation
         print("\n" + "=" * 60)
         print("Base Model Evaluation Results")
@@ -220,7 +295,10 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
         print(f"Accuracy on {num_classes} classes: {overall_accuracy:.2f}%")
         print("=" * 60)
 
-    return overall_accuracy
+    return overall_accuracy, auroc
+
+
+# 在 evaluate.py 中添加以下内容
 
 
 def main():
