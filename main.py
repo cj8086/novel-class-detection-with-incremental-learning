@@ -5,7 +5,6 @@
 第二阶段：增量学习10个新类（每类50个样本）
 """
 
-
 import torch
 from torch.utils.data import DataLoader, ConcatDataset
 import copy
@@ -23,7 +22,7 @@ from evaluate import evaluate_incremental_model
 def train_base_model():
     """第一阶段：训练基础模型（前50类）"""
     print("\n" + "=" * 80)
-    print("Phase 1: Training Base Model on First 50 Classes")
+    print(f"Phase 1: Training Base Model on First {cfg.NUM_KNOWN_CLASSES} Classes")
     print("=" * 80)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -134,14 +133,14 @@ def train_base_model():
     # 记录基础模型的最佳准确率
     base_accuracy = best_accuracy
 
-    print(f"\nPhase 1 completed! Best accuracy on 50 classes: {best_accuracy:.2f}%")
+    print(f"\nPhase 1 completed! Best accuracy on {cfg.NUM_KNOWN_CLASSES} classes: {best_accuracy:.2f}%")
     return model, base_accuracy
 
 
 def incremental_learning(base_model: VisionTransformerOOD, base_accuracy):
     """第二阶段：增量学习新类"""
     print("\n" + "=" * 80)
-    print("Phase 2: Incremental Learning of 10 New Classes")
+    print(f"Phase 2: Incremental Learning of {cfg.NUM_NEW_CLASSES} New Classes")
     print("=" * 80)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -178,8 +177,7 @@ def incremental_learning(base_model: VisionTransformerOOD, base_accuracy):
         root=cfg.DATA_ROOT,
         train=True,
         class_range=[0, cfg.NUM_KNOWN_CLASSES],
-        samples_per_class=cfg.REPLAY_BUFFER_SIZE
-        // cfg.NUM_KNOWN_CLASSES,  # 每类20个样本
+        samples_per_class=cfg.REPLAY_BUFFER_SIZE // cfg.NUM_KNOWN_CLASSES,
         transform=train_transform,
     )
 
@@ -302,9 +300,13 @@ def incremental_learning(base_model: VisionTransformerOOD, base_accuracy):
         )
 
         print("Test Results:")
-        print(f"  Overall Accuracy (60 classes): {all_acc:.2f}%")
-        print(f"  Old Classes Accuracy (1-50): {old_acc:.2f}%")
-        print(f"  New Classes Accuracy (51-60): {new_acc:.2f}%")
+        print(
+            f"  Overall Accuracy ({cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES} classes): {all_acc:.2f}%"
+        )
+        print(f"  Old Classes Accuracy (1-{cfg.NUM_KNOWN_CLASSES}): {old_acc:.2f}%")
+        print(
+            f"  New Classes Accuracy ({cfg.NUM_KNOWN_CLASSES + 1}-{cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES}): {new_acc:.2f}%"
+        )
 
         # 更新学习率调度器
         scheduler.step()
@@ -332,9 +334,15 @@ def incremental_learning(base_model: VisionTransformerOOD, base_accuracy):
         with open(cfg.OUTPUT_DIR / "incremental_results.txt", "w") as f:
             f.write(f"Incremental Learning Results (Epoch {epoch + 1})\n")
             f.write("=================================\n")
-            f.write(f"Overall Accuracy (60 classes): {all_acc:.2f}%\n")
-            f.write(f"Old Classes Accuracy (1-50): {old_acc:.2f}%\n")
-            f.write(f"New Classes Accuracy (51-60): {new_acc:.2f}%\n")
+            f.write(
+                f"Overall Accuracy ({cfg.NUM_NEW_CLASSES + cfg.NUM_KNOWN_CLASSES} classes): {all_acc:.2f}%\n"
+            )
+            f.write(
+                f"Old Classes Accuracy (1-{cfg.NUM_KNOWN_CLASSES}): {old_acc:.2f}%\n"
+            )
+            f.write(
+                f"New Classes Accuracy ({cfg.NUM_KNOWN_CLASSES + 1}-{cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES}): {new_acc:.2f}%\n"
+            )
             f.write(f"Forgetting: {base_accuracy - old_acc:.2f}%\n")
             f.write(f"Best New Class Accuracy: {best_new_accuracy:.2f}%\n")
 
@@ -356,13 +364,6 @@ def incremental_learning(base_model: VisionTransformerOOD, base_accuracy):
     print(f"  Final New Classes: {new_acc:.2f}%")
     print(f"  Forgetting: {base_accuracy - old_acc:.2f}%")
 
-    # 如果接近目标但未达到，提示可能的改进
-    if best_avg_accuracy >= 92.0 and best_avg_accuracy < 94.0:
-        print("\nNear target! Consider:")
-        print("- Running with more epochs (20)")
-        print("- Increasing replay buffer to 2000")
-        print("- Using learning rate 0.015 for new classes")
-
     return base_model
 
 
@@ -377,7 +378,7 @@ def main():
     print("Incremental Learning with Vision Transformer Large (ViT-L/16)")
     print(f"Phase 1: Train on {cfg.NUM_KNOWN_CLASSES} classes")
     print(
-        f"Phase 2: Incrementally learn {cfg.NUM_NEW_CLASSES} new classes (50 samples each)"
+        f"Phase 2: Incrementally learn {cfg.NUM_NEW_CLASSES} new classes ({cfg.NEW_CLASS_SAMPLES} samples each)"
     )
     print("=" * 80)
 
@@ -422,15 +423,6 @@ def main():
     print(f"\nFinal Evaluation Results:")
     print(f"Classification Accuracy: {accuracy:.2f}%")
     print(f"OOD Detection AUROC: {auroc:.2f}%")
-
-    # 检查是否达到目标
-    if auroc >= 94.0:
-        print("\nSUCCESS: AUROC target achieved!")
-    else:
-        print("\nWARNING: AUROC target not reached. Consider:")
-        print("- Increasing feature normalization in Mahalanobis detector")
-        print("- Adjusting relative Mahalanobis distance parameters")
-        print("- Adding more diverse training samples for detector fitting")
 
 
 if __name__ == "__main__":

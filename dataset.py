@@ -9,7 +9,7 @@ from torch.utils.data import Dataset
 
 from config import cfg
 from PIL import Image
-
+from config import cfg
 
 class CIFAR100Dataset(Dataset):
     """CIFAR-100数据集 (使用torchvision实现)"""
@@ -21,7 +21,7 @@ class CIFAR100Dataset(Dataset):
 
         # 设置已知类（前50类）
         if known_classes is None:
-            self.known_classes = list(range(50))
+            self.known_classes = list(range(cfg.NUM_KNOWN_CLASSES))
         else:
             self.known_classes = known_classes
 

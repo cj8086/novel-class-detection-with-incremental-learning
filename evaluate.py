@@ -197,9 +197,15 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
         print("\n" + "=" * 60)
         print("Incremental Learning Evaluation Results")
         print("=" * 60)
-        print(f"Overall Accuracy (60 classes): {overall_accuracy:.2f}%")
-        print(f"Old Classes Accuracy (0-49): {old_accuracy:.2f}%")
-        print(f"New Classes Accuracy (50-59): {new_accuracy:.2f}%")
+        print(
+            f"Overall Accuracy ({cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES} classes): {overall_accuracy:.2f}%"
+        )
+        print(
+            f"Old Classes Accuracy (0-{cfg.NUM_KNOWN_CLASSES - 1}): {old_accuracy:.2f}%"
+        )
+        print(
+            f"New Classes Accuracy ({cfg.NUM_KNOWN_CLASSES}-{cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES - 1}): {new_accuracy:.2f}%"
+        )
         print("=" * 60)
 
         # 保存结果
@@ -208,9 +214,15 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
             f.write("Incremental Learning Evaluation Results\n")
             f.write("=====================================\n")
             f.write(f"Model: {checkpoint_path}\n")
-            f.write(f"Overall Accuracy (60 classes): {overall_accuracy:.2f}%\n")
-            f.write(f"Old Classes Accuracy (0-49): {old_accuracy:.2f}%\n")
-            f.write(f"New Classes Accuracy (50-59): {new_accuracy:.2f}%\n")
+            f.write(
+                f"Overall Accuracy ({cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES} classes): {overall_accuracy:.2f}%\n"
+            )
+            f.write(
+                f"Old Classes Accuracy (0-{cfg.NUM_KNOWN_CLASSES - 1}): {old_accuracy:.2f}%\n"
+            )
+            f.write(
+                f"New Classes Accuracy ({cfg.NUM_KNOWN_CLASSES}-{cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES - 1}): {new_accuracy:.2f}%\n"
+            )
             f.write("\nPer-class Accuracy:\n")
 
             # 每个类的准确率
@@ -227,27 +239,38 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
         cm = confusion_matrix(all_targets, all_predictions)
 
         # 创建两个子图：旧类和新类
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(20, 8))
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(30, 12))
+
+        # ... existing code ...
+        # 创建两个子图：旧类和新类
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(30, 12))
 
         # 旧类混淆矩阵（最后10个旧类）
-        old_classes_to_show = list(range(40, 50))
+        old_classes_to_show = list(
+            range(cfg.NUM_KNOWN_CLASSES - 10, cfg.NUM_KNOWN_CLASSES)
+        )
         old_cm = cm[old_classes_to_show][:, old_classes_to_show]
         sns.heatmap(old_cm, annot=True, fmt="d", cmap="Blues", ax=ax1)
-        ax1.set_title("Old Classes Confusion Matrix (40-49)")
+        ax1.set_title(
+            f"Old Classes Confusion Matrix ({cfg.NUM_KNOWN_CLASSES - 10}-{cfg.NUM_KNOWN_CLASSES - 1})"
+        )
         ax1.set_xlabel("Predicted")
         ax1.set_ylabel("True")
         ax1.set_xticklabels(old_classes_to_show)
         ax1.set_yticklabels(old_classes_to_show)
 
         # 新类混淆矩阵
-        new_classes = list(range(50, 60))
+        new_classes = list(range(cfg.NUM_KNOWN_CLASSES, cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES))
         new_cm = cm[new_classes][:, new_classes]
         sns.heatmap(new_cm, annot=True, fmt="d", cmap="Oranges", ax=ax2)
-        ax2.set_title("New Classes Confusion Matrix (50-59)")
+        ax2.set_title(
+            f"New Classes Confusion Matrix ({cfg.NUM_KNOWN_CLASSES}-{cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES - 1})"
+        )
         ax2.set_xlabel("Predicted")
         ax2.set_ylabel("True")
         ax2.set_xticklabels(new_classes)
         ax2.set_yticklabels(new_classes)
+        # ... existing code ...
 
         plt.tight_layout()
         cm_path = cfg.OUTPUT_DIR / "confusion_matrix.png"
@@ -258,7 +281,9 @@ def evaluate_incremental_model(checkpoint_path, phase="incremental"):
         plt.figure(figsize=(15, 6))
         classes = sorted(class_total.keys())
         accuracies = [100.0 * class_correct[cls] / class_total[cls] for cls in classes]
-        colors = ["blue" if cls < 50 else "orange" for cls in classes]
+        colors = [
+            "blue" if cls < cfg.NUM_KNOWN_CLASSES else "orange" for cls in classes
+        ]
 
         plt.bar(classes, accuracies, color=colors)
         plt.axhline(
@@ -311,7 +336,7 @@ def main():
         type=str,
         default="incremental",
         choices=["base", "incremental"],
-        help="evaluation phase (base: 50 classes, incremental: 60 classes)",
+        help=f"evaluation phase (base: {cfg.NUM_KNOWN_CLASSES} classes, incremental: {cfg.NUM_KNOWN_CLASSES + cfg.NUM_NEW_CLASSES} classes)",
     )
     args = parser.parse_args()
 
