@@ -24,9 +24,9 @@ class Config:
 
     # 数据集设置
     NUM_KNOWN_CLASSES = 50  # 第一阶段的类别数
-    NUM_NEW_CLASSES = 10  # 第二阶段新增的类别数
+    NUM_NEW_CLASSES = 50  # 第二阶段新增的类别数
     NUM_TOTAL_CLASSES = NUM_KNOWN_CLASSES + NUM_NEW_CLASSES  # 总类别数60
-    NEW_CLASS_SAMPLES = 50  # 每个新类的样本数（Few-shot）
+    NEW_CLASS_SAMPLES = 30  # 每个新类的样本数（Few-shot）
 
     # 训练设置 - 基于论文优化
     BATCH_SIZE = 64  # ViT-L需要更小的batch size
@@ -46,7 +46,7 @@ class Config:
     DISTILLATION_WEIGHT = 0.4  # 蒸馏损失权重（提高以更好保持旧类）
     CLASSIFICATION_WEIGHT = 0.6  # 分类损失权重
     TEMPERATURE = 4.0  # 蒸馏温度
-    REPLAY_BUFFER_SIZE = 1500  # 旧类回放缓冲区大小（增加到1500）
+    REPLAY_BUFFER_SIZE = 2000  # 旧类回放缓冲区大小（增加到1500）
 
     # 模型微调设置
     FREEZE_LAYERS = 0  # 全模型微调，不冻结任何层
