@@ -25,7 +25,7 @@ class Config:
     # 数据集设置
     NUM_KNOWN_CLASSES = 50  # 第一阶段的类别数
     NUM_NEW_CLASSES = 50  # 第二阶段新增的类别数
-    NUM_TOTAL_CLASSES = NUM_KNOWN_CLASSES + NUM_NEW_CLASSES  # 总类别数60
+    NUM_TOTAL_CLASSES = NUM_KNOWN_CLASSES + NUM_NEW_CLASSES 
     NEW_CLASS_SAMPLES = 30  # 每个新类的样本数（Few-shot）
 
     # 训练设置 - 基于论文优化
