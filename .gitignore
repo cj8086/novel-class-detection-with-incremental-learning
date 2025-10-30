@@ -20,5 +20,4 @@ Thumbs.db
 *.swp
 *.py[cod]
 .pytest_cache/
-dist/
 build/
